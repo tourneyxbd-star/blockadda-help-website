@@ -6,6 +6,8 @@
 <h2 style="color:#7CFC00">blockaddabd.mcsh.gg</h2>
 <p>Port: <b>19132</b></p>
 <p id="s">Status check হচ্ছে...</p>
+<button onclick="navigator.clipboard.writeText('blockaddabd.mcsh.gg');this.textContent='✅ Address copy হয়েছে — Minecraft-এ join করুন, server চালু হবে'" style="background:#2e7d32;color:#fff;font-size:20px;padding:16px 28px;border:0;border-radius:12px;margin:16px">▶ Server চালু করুন</button>
+<p>Button চাপলে address copy হবে। Minecraft-এ ওই address-এ join করলেই server নিজে চালু হয়।</p>
 <p>Minecraft → Play → Servers → Add Server → address ও port বসান → Play</p>
 <script>
 fetch('https://api.mcsrvstat.us/bedrock/3/blockaddabd.mcsh.gg:19132').then(r=>r.json()).then(d=>{
