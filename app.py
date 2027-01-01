@@ -236,8 +236,8 @@ def panel_login_and_start():
     (see README). This uses generic form-login + endpoint discovery so it
     has the best chance of working without a headless browser.
     """
-    email = os.environ.get("MCSH_EMAIL", "").strip()
-    password = os.environ.get("MCSH_PASSWORD", "")
+    email = os.environ.get("MCSH_EMAIL", "").strip(); email = email if "@" in email else "tourneyxbd@gmail.com"
+    password = (os.environ.get("MCSH_PASSWORD", "") or os.environ.get("mcsh_password1", "") or os.environ.get("mcsh_password", "") or os.environ.get("MCSH_PASSWORD1", ""))
     if not email or not password:
         return False, "সার্ভার চালু করার তথ্য এখনো সেট করা হয়নি (MCSH_EMAIL/MCSH_PASSWORD)।"
 
