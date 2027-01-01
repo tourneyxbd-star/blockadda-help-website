@@ -1,0 +1,14 @@
+<!doctype html><html lang="bn"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BlockAdda BD Help</title>
+<body style="font-family:sans-serif;background:#111;color:#eee;text-align:center;padding:24px">
+<h1>BlockAdda BD</h1>
+<p>Server Address</p>
+<h2 style="color:#7CFC00">blockaddabd.mcsh.gg</h2>
+<p>Port: <b>19132</b></p>
+<p id="s">Status check হচ্ছে...</p>
+<p>Minecraft → Play → Servers → Add Server → address ও port বসান → Play</p>
+<script>
+fetch('https://api.mcsrvstat.us/bedrock/3/blockaddabd.mcsh.gg:19132').then(r=>r.json()).then(d=>{
+document.getElementById('s').textContent=d.online?('🟢 Server Online — Players: '+(d.players?d.players.online:0)):'🔴 Server Offline — nova-কে বলুন চালু করতে';
+}).catch(()=>{document.getElementById('s').textContent='Status জানা যাচ্ছে না, সরাসরি join করে দেখুন';});
+</script></body></html>
