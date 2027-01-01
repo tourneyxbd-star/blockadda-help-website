@@ -496,7 +496,11 @@ def api_start():
         _set_state(status="online", last_start_result="সার্ভার আগেই চালু ছিল।")
         return jsonify({"ok": True, "message": "সার্ভার আগেই চালু আছে, ঢুকে পড়ুন! ✅"})
 
-    threading.Thread(target=_start_worker, daemon=True).start()
+    if os.environ.get("VERCEL"):
+        # Serverless: background threads die with the request, run inline.
+        _start_worker()
+    else:
+        threading.Thread(target=_start_worker, daemon=True).start()
     return jsonify({
         "ok": True,
         "message": "সার্ভার চালু করার অনুরোধ পাঠানো হয়েছে। ১–৩ মিনিট অপেক্ষা করে ঢোকার চেষ্টা করুন।",
