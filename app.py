@@ -417,7 +417,7 @@ PAGE = """<!DOCTYPE html>
   </div>
 </main>
 <script>
-const labels = {online:"সার্ভার চালু আছে ✅", offline:"সার্ভার বন্ধ আছে ❌",
+const labels = {online:"সার্ভার সাড়া দিচ্ছে — join করুন, full দেখালে Start চাপুন", offline:"সার্ভার বন্ধ আছে ❌",
                 starting:"সার্ভার চালু হচ্ছে… ⏳", unknown:"অবস্থা জানা যাচ্ছে না"};
 async function refresh() {
   try {
@@ -428,7 +428,7 @@ async function refresh() {
     document.getElementById("players").textContent =
       (d.players_online != null) ? ("খেলোয়াড়: " + d.players_online + " / " + d.players_max) : "";
     const btn = document.getElementById("start");
-    btn.disabled = (d.status === "online" || d.status === "starting" || d.cooldown_seconds > 0);
+    btn.disabled = (d.status === "starting" || d.cooldown_seconds > 0);
     if (d.cooldown_seconds > 0 && d.status !== "online")
       document.getElementById("msg").textContent =
         "আবার চেষ্টা করা যাবে " + d.cooldown_seconds + " সেকেন্ড পরে।";
@@ -492,7 +492,7 @@ def api_start():
         _state["last_start_result"] = "অনুরোধ পাঠানো হচ্ছে…"
 
     # Already online? Then no panel login needed.
-    if raknet_ping() is not None:
+    if (ping := raknet_ping()) is not None and (ping.get("players_online") or 0) > 0:
         _set_state(status="online", last_start_result="সার্ভার আগেই চালু ছিল।")
         return jsonify({"ok": True, "message": "সার্ভার আগেই চালু আছে, ঢুকে পড়ুন! ✅"})
 
