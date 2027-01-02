@@ -229,70 +229,67 @@ def _candidate_start_urls(html, page_url):
 
 
 def panel_login_and_start():
-    """Log in to MCServerHost and try to start the server.
+    """Start via Coritan Client API (api.coritan.com).
 
-    Returns (ok: bool, message: str). Message never contains credentials.
-    NOTE: the exact panel endpoints are UNTESTED against the real account
-    (see README). This uses generic form-login + endpoint discovery so it
-    has the best chance of working without a headless browser.
+    Preferred: account API key in MCSERVERHOST_API_KEY env (Bearer ct_...),
+    bypasses login/Turnstile. Fallback: email/password login to
+    POST /api/v1/auth/login (may be rejected while Turnstile is enabled).
+    Returns (ok, message); message never contains credentials.
     """
-    email = os.environ.get("MCSH_EMAIL", "").strip(); email = email if "@" in email else "tourneyxbd@gmail.com"
-    password = (os.environ.get("MCSH_PASSWORD", "") or os.environ.get("mcsh_password1", "") or os.environ.get("mcsh_password", "") or os.environ.get("MCSH_PASSWORD1", ""))
-    if not email or not password:
-        return False, "সার্ভার চালু করার তথ্য এখনো সেট করা হয়নি (MCSH_EMAIL/MCSH_PASSWORD)।"
+    api = "https://api.coritan.com/api/v1"
+    uuid = "46a1eb78-a555-4421-a18d-d78a35c05eca"
+    email = os.environ.get("MCSH_EMAIL", "").strip()
+    if "@" not in email:
+        email = "tourneyxbd@gmail.com"
+    password = (
+        os.environ.get("MCSH_PASSWORD", "")
+        or os.environ.get("mcsh_password1", "")
+        or os.environ.get("mcsh_password", "")
+        or os.environ.get("MCSH_PASSWORD1", "")
+    )
+    api_key = (
+        os.environ.get("MCSERVERHOST_API_KEY", "")
+        or os.environ.get("MCSH_API_KEY", "")
+        or os.environ.get("mcsh_api_key", "")
+    ).strip()
 
-    session = requests.Session()
-    session.headers.update({
-        "User-Agent": "BlockAddaBD-Help/1.0 (+https://blockaddabd.mcsh.gg)",
-        "Accept": "text/html,application/xhtml+xml,application/json",
-    })
+    def _detail(resp):
+        try:
+            d = resp.json()
+            return str(d.get("detail") or d.get("message") or resp.status_code)
+        except Exception:
+            return str(resp.status_code)
+
+    def _power(token):
+        headers = {"Authorization": f"Bearer {token}"}
+        r = requests.post(f"{api}/client/servers/{uuid}/power",
+                          json={"signal": "start"}, headers=headers,
+                          timeout=HTTP_TIMEOUT)
+        if r.status_code in (200, 201, 202, 204):
+            return True, "সার্ভার চালু করার অনুরোধ গৃহীত হয়েছে। ১–৩ মিনিট অপেক্ষা করে join করুন।"
+        # Sleeping free server may need /wake (start queue) instead.
+        r2 = requests.post(f"{api}/client/servers/{uuid}/wake",
+                           json={}, headers=headers, timeout=HTTP_TIMEOUT)
+        if r2.status_code in (200, 201, 202, 204):
+            return True, "সার্ভার জাগানোর অনুরোধ গৃহীত হয়েছে (queue থাকতে পারে)। ১–৩ মিনিট অপেক্ষা করে join করুন।"
+        return False, f"Start করা যায়নি: {_detail(r)} / wake: {_detail(r2)}"
 
     try:
-        # 1) Load login page, find the real form (action + CSRF fields).
-        resp = session.get(MCSH_LOGIN_URL, timeout=HTTP_TIMEOUT)
-        action, fields = _find_login_form(resp.text, resp.url)
-        if action is None:
-            # No classic HTML form: site may be a JS app. Try common
-            # JSON login endpoints as a fallback.
-            return _try_json_login(session, email, password)
-
-        # 2) Submit credentials.
-        resp = session.post(
-            action,
-            data=_fill_credentials(fields, email, password),
-            timeout=HTTP_TIMEOUT,
-            allow_redirects=True,
-        )
-        if "login" in resp.url.lower() and resp.status_code == 200:
-            # Still on a login page -> probably rejected or captcha.
-            return False, "প্যানেলে লগইন করা যায়নি। তথ্য ঠিক আছে কিনা যাচাই করুন।"
-
-        # 3) Open the server page and look for a start/power endpoint.
-        resp = session.get(MCSH_SERVER_URL, timeout=HTTP_TIMEOUT)
-        if resp.status_code >= 400:
-            return False, f"সার্ভারের পেজ খোলা যায়নি (HTTP {resp.status_code})।"
-
-        candidates = _candidate_start_urls(resp.text, resp.url)
-        # Also try conventional REST-ish paths derived from the server URL.
-        base = MCSH_SERVER_URL.rstrip("/")
-        for suffix in ("/start", "/power", "/wake", "/resume"):
-            url = base + suffix
-            if url not in candidates:
-                candidates.append(url)
-
-        csrf = _extract_csrf(resp.text, session)
-        headers = {"X-CSRF-Token": csrf} if csrf else {}
-        for url in candidates:
-            for payload in ({"action": "start"}, {"signal": "start"}, {}):
-                try:
-                    r = session.post(url, json=payload, headers=headers,
-                                     timeout=HTTP_TIMEOUT)
-                except requests.RequestException:
-                    continue
-                if r.status_code in (200, 201, 202, 204):
-                    return True, "সার্ভার চালু করার অনুরোধ পাঠানো হয়েছে।"
-        return False, ("লগইন হয়েছে, কিন্তু Start বাটনের ঠিকানা খুঁজে পাওয়া যায়নি। "
-                       "README-এর 'Untested' অংশ দেখুন।")
+        if api_key:
+            return _power(api_key)
+        if not password:
+            return False, "সার্ভার চালু করার তথ্য এখনো সেট করা হয়নি।"
+        r = requests.post(f"{api}/auth/login",
+                          json={"email": email, "password": password,
+                                "turnstile_token": None},
+                          timeout=HTTP_TIMEOUT)
+        if r.status_code not in (200, 201):
+            return False, f"প্যানেলে লগইন করা যায়নি: {_detail(r)}"
+        data = r.json() if r.headers.get("content-type", "").startswith("application/json") else {}
+        token = data.get("access_token") or data.get("token")
+        if not token:
+            return False, "লগইন হয়েছে কিন্তু token পাওয়া যায়নি (MFA লাগতে পারে)।"
+        return _power(token)
     except requests.RequestException as exc:
         return False, f"প্যানেলের সাথে যোগাযোগ করা যায়নি ({type(exc).__name__})।"
 
@@ -491,14 +488,19 @@ def api_start():
         _state["status"] = "starting"
         _state["last_start_result"] = "অনুরোধ পাঠানো হচ্ছে…"
 
-    # Already online? Then no panel login needed.
-    if (ping := raknet_ping()) is not None and (ping.get("players_online") or 0) > 0:
+    # Wake proxy answers ping while asleep with 0 players; only shortcut
+    # when players are actually online.
+    _ping = raknet_ping()
+    if _ping is not None and (_ping.get("players_online") or 0) > 0:
         _set_state(status="online", last_start_result="সার্ভার আগেই চালু ছিল।")
         return jsonify({"ok": True, "message": "সার্ভার আগেই চালু আছে, ঢুকে পড়ুন! ✅"})
 
     if os.environ.get("VERCEL"):
         # Serverless: background threads die with the request, run inline.
         _start_worker()
+        result = _get_state().get("last_start_result") or "অনুরোধ পাঠানো হয়েছে।"
+        ok = _get_state().get("status") == "starting"
+        return jsonify({"ok": ok, "message": result}), (202 if ok else 502)
     else:
         threading.Thread(target=_start_worker, daemon=True).start()
     return jsonify({
